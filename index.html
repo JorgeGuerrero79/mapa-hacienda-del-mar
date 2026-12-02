@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi mapa · Hacienda del Mar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: compañero de bolsillo, claro y cálido, legible al sol
+   IDEA: el mapa impreso del hotel, pero con pines que responden
+   PICTURE: el plano real, grande, con pines por categoría
+   COLOUR and TYPE: terracota de los techos, azul de los pines de villa, salvia de jardín; Marcellus + Inter
+   LAYOUT: título chico, chips, mapa, lista; hoja inferior al tocar */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121417);--ink:light-dark(#1d1b19,#f1eee9);--mute:light-dark(#5f5a55,#b4ada5);
+--line:light-dark(#e6e1da,#2c2f34);--card:light-dark(#faf8f5,#1b1e22);
+--terra:#c8562a;--blue:#2a56a3;--sage:#7d8a2e;--ok:#1f7a45;--warn:#a86400;--off:#8a8580}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:16px max(4vw,14px) 8px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+h1{font:400 clamp(26px,6vw,36px)/1.05 Marcellus,serif;margin:0;color:var(--terra)}
+.sub{color:var(--mute);font-size:14px}
+.clock{font-size:14px;color:var(--mute);text-align:right}
+.bar{display:flex;gap:8px;overflow-x:auto;padding:8px max(4vw,14px);scrollbar-width:none;position:sticky;top:0;background:var(--bg);z-index:5;border-bottom:1px solid var(--line)}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:22px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;display:flex;align-items:center;gap:6px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip .d{width:10px;height:10px;border-radius:50%}
+.chip:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.tools{display:flex;gap:8px;align-items:center;padding:10px max(4vw,14px);flex-wrap:wrap}
+.tools label{font-size:14px;color:var(--mute)}
+select,input,textarea{font:16px Inter,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:6px 10px}
+.btn{min-height:44px;min-width:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Inter,sans-serif;cursor:pointer;padding:0 12px}
+.btn.pri{background:var(--terra);color:#fff;border-color:var(--terra)}
+.mapwrap{overflow:auto;margin:0 max(4vw,14px);border-radius:14px;border:1px solid var(--line);max-height:72vh;background:#f3f1ea;touch-action:pan-x pan-y}
+.map{position:relative;width:calc(var(--z,1)*100%)}
+.map img{display:block;width:100%;height:auto;user-select:none}
+:root[data-theme=dark] .map img{filter:brightness(.88)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .map img{filter:brightness(.88)}}
+.map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-50%);width:34px;height:34px;border-radius:50%;border:2.5px solid #fff;color:#fff;font:700 13px Inter,sans-serif;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;padding:0}
+.pin.fav::after{content:"★";position:absolute;top:-9px;right:-7px;font-size:14px;color:#f5b400;text-shadow:0 0 2px #000}
+.pin.closed{filter:grayscale(.85);opacity:.75}
+.pin.sel{width:44px;height:44px;outline:4px solid var(--ink);z-index:3}
+.me{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 0 0 2px #1a73e8,0 2px 8px rgba(0,0,0,.4);z-index:4;pointer-events:none}
+.acc{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:rgba(26,115,232,.15);border:1px solid rgba(26,115,232,.5);pointer-events:none;z-index:2}
+.geo{margin:8px max(4vw,14px);padding:10px 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:14px}
+.calib .map{cursor:crosshair}
+.pin.room{background:var(--ink)!important;color:var(--bg);width:40px;height:40px}
+.note{font-size:13px;color:var(--mute);padding:6px max(4vw,14px)}
+.list{padding:8px max(4vw,14px) 120px;display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.item{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;text-align:left;color:var(--ink);font:inherit;min-height:60px}
+.item .k{flex:none;width:34px;height:34px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.item b{display:block;font-weight:600}
+.st{font-size:13px;font-weight:600;white-space:nowrap}
+.st.open{color:var(--ok)}.st.soon{color:var(--warn)}.st.cl{color:var(--off)}.st.na{color:var(--mute);font-weight:500}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:80vh;overflow:auto;background:var(--bg);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);padding:10px max(4vw,16px) 24px;transform:translateY(105%);transition:transform .25s ease;z-index:20;max-width:720px;margin:0 auto}
+.sheet.on{transform:none}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 10px}
+.sheet h2{font:400 26px/1.1 Marcellus,serif;margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.meta{color:var(--mute);font-size:14px}
+textarea{width:100%;min-height:80px}
+.hint{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){.sheet{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Hacienda del Mar</h1><div class="sub">Mi mapa de la estancia · personal, no oficial</div></div>
+  <div class="clock" id="clock"></div>
+</header>
+<nav class="bar" id="chips" aria-label="Filtros"></nav>
+<div class="tools">
+  <label for="room">Mi habitación</label>
+  <select id="room"><option value="">Elige tu edificio</option></select>
+  <select id="estilo" aria-label="Estilo del mapa"><option value="mapa-simple.svg">Mapa simple</option><option value="mapa-fiel.svg">Mapa fiel</option><option value="mapa.jpg">Foto original</option></select>
+  <button class="btn" id="zout" aria-label="Alejar">−</button>
+  <button class="btn" id="zin" aria-label="Acercar">+</button>
+  <button class="btn pri" id="loc">Mi ubicación</button>
+  <button class="btn" id="cal">Calibrar</button>
+</div>
+<div class="mapwrap" id="wrap"><div class="map" id="map"><img src="mapa-simple.svg" alt="Plano del resort Hacienda del Mar Los Cabos" id="img"><svg viewBox="0 0 100 100" preserveAspectRatio="none" id="route"></svg></div></div>
+<div class="geo" id="geo" hidden></div>
+<p class="note">Horarios con «est.» son estimados por turno de comida: confírmalos en el programa diario y corrígelos aquí. Las rutas son una línea directa aproximada sobre el plano.</p>
+<section class="list" id="list" aria-live="polite"></section>
+<div class="sheet" id="sheet" role="dialog" aria-modal="false" aria-labelledby="sname"><div class="grab"></div><div id="sbody"></div></div>
+<script>
+{
+const CATS={comer:{n:'Comer',c:'#c8562a'},beber:{n:'Beber',c:'#8e3b8f'},alberca:{n:'Albercas',c:'#1f86b5'},spa:{n:'Spa y gym',c:'#6b7a1f'},ninos:{n:'Niños',c:'#d98b00'},serv:{n:'Servicios',c:'#56606b'},edif:{n:'Edificios',c:'#2a56a3'}};
+// h: [[ini,fin],...] en "HH:MM"; est: estimado; src: fuente
+const P=[
+{id:'O',n:'Pitahayas',t:'Restaurante · mexicana del Pacífico',cat:'comer',x:11.5,y:79,h:[['17:00','22:30']],src:'OpenTable / AAA'},
+{id:'R',n:'Tomates',t:'Buffet internacional',cat:'comer',x:53,y:76.5,h:[['07:00','11:00']],src:'Marriott (desayuno); almuerzo por confirmar'},
+{id:'Q',n:'De Cortez',t:'Grill casual · desayuno y cena',cat:'comer',x:89,y:95.5,h:[['07:00','11:00'],['18:00','22:00']],est:1},
+{id:'Y',n:'Tahona',t:'Taquería mexicana · almuerzo y cena',cat:'comer',x:68,y:78.5,h:[['12:00','22:00']],est:1},
+{id:'P',n:'Tortuga Snack Bar',t:'Snacks junto a la playa',cat:'comer',x:41.5,y:90.5,h:[['11:00','17:00']],est:1},
+{id:'W',n:'El Molino',t:'Coffee shop',cat:'comer',x:52.5,y:66,h:[['07:00','18:00']],est:1},
+{id:'T',n:'Santo de Cabeza',t:'Lobby bar',cat:'beber',x:63.5,y:77.5,h:[['12:00','23:59']],est:1},
+{id:'S',n:'Sirenas',t:'Pool bar · snacks y cócteles',cat:'beber',x:67.5,y:89.5,h:[['10:00','18:00']],est:1},
+{id:'U',n:'Delfines',t:'Swim-up bar · solo adultos',cat:'beber',x:79.5,y:44.5,h:[['10:00','18:00']],est:1},
+{id:'V',n:'Las Fuentes',t:'Bar de la alberca de niños',cat:'beber',x:28,y:23.5,h:[['10:00','18:00']],est:1},
+{id:'Z',n:'Sports Bar',t:'No aparece en el plano: pregunta en el lobby',cat:'beber',x:null,y:null,h:null},
+{id:'a1',n:'Alberca Las Fuentes',t:'Niños y chapoteadero',cat:'alberca',x:22.5,y:27.5,h:null},
+{id:'a2',n:'Alberca Delfines',t:'Solo adultos, con swim-up',cat:'alberca',x:83.5,y:42,h:null},
+{id:'a3',n:'Albercas principales',t:'Frente al mar, junto a Sirenas',cat:'alberca',x:58,y:90,h:null},
+{id:'a4',n:'Alberca zona hotel',t:'Junto a los edificios 22–24',cat:'alberca',x:75.5,y:95,h:null},
+{id:'a5',n:'Alberca zona villas',t:'Junto a Pool Towels',cat:'alberca',x:27,y:83,h:null},
+{id:'E',n:'Spa y Fitness Center',t:'Cactus Spa',cat:'spa',x:61,y:85,h:[['08:00','20:00']],est:1},
+{id:'gym',n:'Gimnasio',t:'Según el ícono del plano',cat:'spa',x:47,y:83.5,h:[['06:00','22:00']],est:1},
+{id:'M',n:'Kids Club',t:'4 a 12 años',cat:'ninos',x:28.5,y:38.5,h:[['09:00','17:00']],est:1},
+{id:'tor',n:'Nido de Tortugas',t:'Área de tortugas',cat:'ninos',x:36.5,y:91,h:null},
+{id:'H',n:'Hotel Lobby',t:'Recepción y concierge',cat:'serv',x:62,y:68,h:[['00:00','23:59']]},
+{id:'A',n:'Vacation Club Lobby',t:'Recepción del club',cat:'serv',x:21,y:56,h:null},
+{id:'B',n:'Contracts Office',t:'Oficina de contratos',cat:'serv',x:20.5,y:50,h:null},
+{id:'C',n:'Laundry',t:'Lavandería',cat:'serv',x:28,y:43,h:null},
+{id:'D',n:'Portales Grocery Store',t:'Tienda de conveniencia',cat:'serv',x:14,y:53.5,h:null},
+{id:'F',n:'Pool Towels (villas)',t:'Toallas de alberca',cat:'serv',x:25,y:79,h:null},
+{id:'F2',n:'Pool Towels (playa)',t:'Toallas de alberca',cat:'serv',x:59.5,y:96.5,h:null},
+{id:'G',n:'Parking',t:'Estacionamiento',cat:'serv',x:58,y:44,h:null},
+{id:'I',n:'Palapa Fiesta',t:'Eventos',cat:'serv',x:38,y:83,h:null},
+{id:'J',n:'Chapel',t:'Capilla',cat:'serv',x:64,y:62.5,h:null},
+{id:'K',n:'Tobaco Shop',t:'Tabaquería',cat:'serv',x:52.5,y:73,h:null},
+{id:'L',n:'Shopping',t:'Tiendas',cat:'serv',x:62,y:71.5,h:null},
+{id:'N',n:'Hospitality Room',t:'Para llegadas tempranas y salidas tardías',cat:'serv',x:14.5,y:72.5,h:null}
+];
+const B=[['1','Bugambilia',6,64.5],['2','Jacaranda',24,73.5],['3','Jazmín',36,77],['4','El Dorado',45.5,77.5],['5','Gardenias',26.5,60.5],['6','Cardón',36,62],['7','Torote',44.5,62.5],['8','Azucena',34,55.5],['9','Mezquite',49,53.5],['10','Agave',36.5,44.5],['11','Girasol',9.5,52],['12','Margarita',16,49],['13','Flor de Mayo',7.5,39],['14','Violeta',23,41],['15','Verónica',13.5,26],['16','Rosa',34.5,32],['17','Camelia',33,25],['18','Dahlia',24.5,20.5],['36','Orquídea',65,21.5],['37','Guamúchil',60.5,38],
+['22','Lluvia de Oro',75.5,87],['23','Quelite',84,89.5],['24','Cardón (hotel)',91,90],['25','Agave (hotel)',94,77.5],['26','Acacia',76.5,74],['27','Fresno',86.5,67],['28','Roble',76.5,63],['29','Tabachín',85.5,56],['30','Yucca',77,52],['31','Granada',73.5,44.5],['32','Eucalipto',75,33.5],['33','Sauce',79,23],
+['H1','Hacienda 1',53.5,22.5],['H2','Hacienda 2',52.5,27.5],['H3','Hacienda 3',54,30.5],['H4','Crystal Room',50,37],['A1','Arcos 1',54.5,34.5],['A2','Arcos 2',59,34],['A3','Arcos 3',64.5,34]];
+for(const [id,n,x,y] of B){const v=+id>0&&+id<22||+id>35;P.push({id:'b'+id,lab:id,n:n,t:v?'Vacation Club Villas':(/^[HA]/.test(id)?'Convention Center':'Hotel Section'),cat:'edif',x,y,h:null})}
+
+const KEY='hdm-v1';let S={fav:{},notes:{},hours:{},room:'',f:'all',z:1,map:'mapa-simple.svg'};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const min=t=>{const [a,b]=t.split(':').map(Number);return a*60+b};
+const now=()=>{const p=new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mazatlan',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const g=k=>+p.find(x=>x.type===k).value;return g('hour')*60+g('minute')};
+const hrs=p=>S.hours[p.id]||p.h;
+function status(p){const h=hrs(p);if(!h)return{k:'na',t:'Sin horario'};const m=now();
+ for(const [a,b] of h){const s=min(a),e=min(b);if(m>=s&&m<e)return e-m<=30?{k:'soon',t:'Cierra '+b}:{k:'open',t:'Abierto · hasta '+b}}
+ const nx=h.map(r=>min(r[0])).filter(s=>s>m).sort((a,b)=>a-b)[0];
+ return{k:'cl',t:nx!=null?'Abre '+String(Math.floor(nx/60)).padStart(2,'0')+':'+String(nx%60).padStart(2,'0'):'Cerrado · abre '+h[0][0]}}
+const filters=[['all','Todo'],['open','Abierto ahora'],['fav','★ Favoritos'],...Object.entries(CATS).map(([k,v])=>[k,v.n])];
+function chips(){$('#chips').innerHTML=filters.map(([k,n])=>`<button class="chip" data-f="${k}" aria-pressed="${S.f===k}">${CATS[k]?`<span class="d" style="background:${CATS[k].c}"></span>`:''}${esc(n)}</button>`).join('')}
+function visible(p){if(S.f==='all')return p.cat!=='edif';if(S.f==='open')return status(p).k==='open'||status(p).k==='soon';if(S.f==='fav')return!!S.fav[p.id];return p.cat===S.f}
+let sel=null;
+function render(){
+ const room=P.find(p=>p.id===S.room);
+ const vis=P.filter(p=>visible(p)||p===room||p.id===sel);
+ $('#map').style.setProperty('--z',S.z);
+ $('#map').querySelectorAll('.pin').forEach(e=>e.remove());
+ $('#map').insertAdjacentHTML('beforeend',vis.filter(p=>p.x!=null).map(p=>{const st=status(p).k;const lab=p.lab||p.id.replace(/\d$/,'');
+  return `<button class="pin ${S.fav[p.id]?'fav':''} ${st==='cl'?'closed':''} ${p.id===sel?'sel':''} ${p===room?'room':''}" style="left:${p.x}%;top:${p.y}%;background:${CATS[p.cat].c}" data-id="${esc(p.id)}" aria-label="${esc(p.n)}">${esc(p===room?'⌂':lab.length>3?'':lab)}</button>`}).join(''));
+ const dest=P.find(p=>p.id===sel);
+ const meP=mePos();const org=meP||room;
+ $('#route').innerHTML=org&&dest&&dest!==room&&dest.x!=null?`<line x1="${org.x}" y1="${org.y}" x2="${dest.x}" y2="${dest.y}" stroke="#111" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" opacity=".35"/><line x1="${org.x}" y1="${org.y}" x2="${dest.x}" y2="${dest.y}" stroke="#ffd23f" stroke-width="3" stroke-dasharray="8 6" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`:'';
+ const L=P.filter(visible).map(p=>({p,s:status(p)})).sort((a,b)=>({open:0,soon:1,cl:2,na:3}[a.s.k]-{open:0,soon:1,cl:2,na:3}[b.s.k])||a.p.n.localeCompare(b.p.n));
+ $('#list').innerHTML=L.length?L.map(({p,s})=>`<button class="item" data-id="${esc(p.id)}"><span class="k" style="background:${CATS[p.cat].c}">${esc((p.lab||p.id).slice(0,3))}</span><span style="flex:1"><b>${S.fav[p.id]?'★ ':''}${esc(p.n)}</b><span class="meta">${esc(p.t)}</span></span><span class="st ${s.k}">${esc(s.t)}</span></button>`).join(''):`<p class="meta">Nada por aquí todavía. ${S.f==='fav'?'Marca lugares con ★ para verlos aquí.':'Prueba otro filtro.'}</p>`;
+ drawMe();
+ $('#clock').textContent='Hora en Los Cabos · '+new Intl.DateTimeFormat('es-MX',{timeZone:'America/Mazatlan',hour:'numeric',minute:'2-digit'}).format(new Date());
+}
+function open(id){sel=id;const p=P.find(x=>x.id===id);const s=status(p);const h=hrs(p);const room=P.find(x=>x.id===S.room);
+ $('#sbody').innerHTML=`<div class="meta">${esc(CATS[p.cat].n)}${p.lab?' · Edificio '+esc(p.lab):(p.id.length<=2?' · Letra '+esc(p.id.replace(/\d$/,'')):'')}</div>
+ <h2 id="sname">${esc(p.n)}</h2><div class="meta">${esc(p.t)}</div>
+ <p><span class="st ${s.k}">${esc(s.t)}</span> ${h?`<span class="meta">· ${esc(h.map(r=>r.join('–')).join(', '))}${S.hours[p.id]?' (tuyo)':p.est?' (est.)':p.src?' ('+esc(p.src)+')':''}</span>`:''}</p>
+ <div class="row"><button class="btn pri" id="fav">${S.fav[p.id]?'★ Quitar de favoritos':'☆ Favorito'}</button>
+ ${p.cat==='edif'?`<button class="btn" id="setroom">${S.room===p.id?'Es mi habitación ✓':'Es mi habitación'}</button>`:''}
+ ${p.x!=null&&p.cat!=='edif'?`<button class="btn" id="go">${mePos()?'Cómo llegar desde donde estoy':room?'Cómo llegar desde '+esc(room.lab):'Elige tu habitación o activa tu ubicación'}</button>`:''}
+ <button class="btn" id="close">Cerrar</button></div>
+ <label class="meta" for="nt">Mi nota</label><textarea id="nt" placeholder="Ej. pedir mesa en la terraza">${esc(S.notes[p.id]||'')}</textarea>
+ ${p.cat!=='edif'?`<p><label class="meta" for="hh">Horario (corrígelo si cambia)</label><br><input id="hh" style="width:100%" placeholder="07:00-11:00, 18:00-22:00" value="${esc(h?h.map(r=>r.join('-')).join(', '):'')}"><span class="hint">Formato 24 h. Déjalo vacío para quitarlo.</span></p>`:''}`;
+ $('#sheet').classList.add('on');render();scrollTo(p);
+ $('#fav').onclick=()=>{S.fav[p.id]?delete S.fav[p.id]:S.fav[p.id]=1;save();open(id)};
+ $('#close').onclick=close;
+ $('#nt').oninput=e=>{S.notes[p.id]=e.target.value;save()};
+ const hh=$('#hh');if(hh)hh.onchange=e=>{const v=e.target.value.trim();if(!v){S.hours[p.id]=null}else{const r=v.split(',').map(x=>x.trim().split('-').map(y=>y.trim())).filter(r=>r.length===2&&r.every(t=>/^\d{1,2}:\d{2}$/.test(t)));if(r.length)S.hours[p.id]=r}save();open(id)};
+ const sr=$('#setroom');if(sr)sr.onclick=()=>{S.room=p.id;$('#room').value=p.id;save();open(id)};
+ const go=$('#go');if(go)go.onclick=()=>{if(!S.room&&!mePos()){$('#room').focus();return}render();scrollTo(p)};
+ const gm=toGeo(p);$('#sbody').insertAdjacentHTML('beforeend',`<p><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="https://www.google.com/maps/search/?api=1&query=${gm?gm.lat.toFixed(6)+','+gm.lng.toFixed(6):RESORT.lat+','+RESORT.lng}" target="_blank" rel="noopener">Abrir en Google Maps</a> <span class="hint">${gm?'Punto calculado con tu calibración':'Lleva al hotel; calibra para el punto exacto'}</span></p>`);
+}
+function close(){sel=null;$('#sheet').classList.remove('on');render()}
+function scrollTo(p){if(p.x==null)return;const w=$('#wrap'),m=$('#map');w.scrollTo({left:m.clientWidth*p.x/100-w.clientWidth/2,top:m.clientHeight*p.y/100-w.clientHeight/3,behavior:'smooth'})}
+$('#room').insertAdjacentHTML('beforeend',P.filter(p=>p.cat==='edif').map(p=>`<option value="${esc(p.id)}">${esc(p.lab+' · '+p.n)}</option>`).join(''));
+$('#room').value=S.room;
+$('#estilo').value=S.map;$('#img').src=S.map;
+$('#estilo').onchange=e=>{S.map=e.target.value;$('#img').src=S.map;save()};
+$('#room').onchange=e=>{S.room=e.target.value;save();render()};
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.f=b.dataset.f;save();chips();render()};
+document.body.addEventListener('click',e=>{const t=e.target.closest('.pin,.item');if(t)open(t.dataset.id)});
+$('#zin').onclick=()=>{S.z=Math.min(3,S.z+.5);save();render()};
+$('#zout').onclick=()=>{S.z=Math.max(1,S.z-.5);save();render()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+
+// ---------- Ubicación ----------
+// Centro del resort (HotelPlanner): 22.915398,-109.835770
+const RESORT={lat:22.915398,lng:-109.83577};
+const MW=1290,MH=1272; // tamaño del plano en px
+const DEFAULT_CAL=[]; // puntos de control fijos [{lat,lng,x,y}] (x,y en %)
+let live=null,watch=null,calibrating=false,T=null;
+const toM=(lat,lng)=>[(lng-RESORT.lng)*Math.cos(RESORT.lat*Math.PI/180)*111320,-(lat-RESORT.lat)*110540]; // y hacia abajo, como la pantalla
+function solve3(A,b){const M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<3;i++){let k=i;for(let j=i+1;j<3;j++)if(Math.abs(M[j][i])>Math.abs(M[k][i]))k=j;[M[i],M[k]]=[M[k],M[i]];if(Math.abs(M[i][i])<1e-12)return null;for(let j=0;j<3;j++)if(j!==i){const f=M[j][i]/M[i][i];for(let c=i;c<4;c++)M[j][c]-=f*M[i][c]}}return M.map((r,i)=>r[3]/r[i])}
+function fit(){const pts=[...DEFAULT_CAL,...(S.cal||[])];T=null;if(pts.length<2)return;
+ const g=pts.map(p=>toM(p.lat,p.lng)),m=pts.map(p=>[p.x*MW/100,p.y*MH/100]);
+ if(pts.length===2){const[g1,g2]=g,[m1,m2]=m;const dg=[g2[0]-g1[0],g2[1]-g1[1]],dm=[m2[0]-m1[0],m2[1]-m1[1]];const d=dg[0]**2+dg[1]**2;if(d<4)return; // menos de 2 m: no sirve
+  const ar=(dm[0]*dg[0]+dm[1]*dg[1])/d,ai=(dm[1]*dg[0]-dm[0]*dg[1])/d;const br=m1[0]-(ar*g1[0]-ai*g1[1]),bi=m1[1]-(ai*g1[0]+ar*g1[1]);
+  T={a:ar,b:-ai,c:br,d:ai,e:ar,f:bi};}
+ else{const A=[[0,0,0],[0,0,0],[0,0,0]],bx=[0,0,0],by=[0,0,0];g.forEach((q,i)=>{const r=[q[0],q[1],1];for(let a=0;a<3;a++){for(let b=0;b<3;b++)A[a][b]+=r[a]*r[b];bx[a]+=r[a]*m[i][0];by[a]+=r[a]*m[i][1]}});const X=solve3(A,bx),Y=solve3(A,by);if(X&&Y)T={a:X[0],b:X[1],c:X[2],d:Y[0],e:Y[1],f:Y[2]}}}
+function toMap(lat,lng){if(!T)return null;const[gx,gy]=toM(lat,lng);return{x:(T.a*gx+T.b*gy+T.c)/MW*100,y:(T.d*gx+T.e*gy+T.f)/MH*100}}
+function toGeo(p){if(!T||p.x==null)return null;const mx=p.x*MW/100-T.c,my=p.y*MH/100-T.f,det=T.a*T.e-T.b*T.d;if(Math.abs(det)<1e-12)return null;const gx=(T.e*mx-T.b*my)/det,gy=(-T.d*mx+T.a*my)/det;return{lat:RESORT.lat-gy/110540,lng:RESORT.lng+gx/(Math.cos(RESORT.lat*Math.PI/180)*111320)}}
+function mePos(){if(!live||!T)return null;const q=toMap(live.lat,live.lng);return q&&q.x>-5&&q.x<105&&q.y>-5&&q.y<105?q:null}
+function pxPerM(){return T?Math.hypot(T.a,T.d):0}
+function drawMe(){const m=$('#map');m.querySelectorAll('.me,.acc').forEach(e=>e.remove());const q=mePos();if(!q)return;const r=Math.min(400,live.acc*pxPerM());const w=m.clientWidth/MW;
+ m.insertAdjacentHTML('beforeend',`<div class="acc" style="left:${q.x}%;top:${q.y}%;width:${2*r*w}px;height:${2*r*w}px"></div><div class="me" style="left:${q.x}%;top:${q.y}%" title="Estás aquí"></div>`)}
+function msg(t){const g=$('#geo');g.hidden=!t;g.textContent=t||''}
+function status2(){const n=(S.cal||[]).length+DEFAULT_CAL.length;
+ if(!live)return;if(!T)return msg(`Ubicación recibida (±${Math.round(live.acc)} m). Falta calibrar: toca «Calibrar» en ${2-n>0?2-n+' punto'+(2-n>1?'s':'')+' más':'un punto más'} del hotel que reconozcas.`);
+ const q=mePos();if(!q){const d=Math.round(Math.hypot(...toM(live.lat,live.lng)));return msg(`Estás fuera del plano (a unos ${d>999?(d/1000).toFixed(1)+' km':d+' m'} del hotel).`)}
+ msg(`Estás aquí · precisión ±${Math.round(live.acc)} m · ${n} punto${n>1?'s':''} de calibración${n<3?' (con 3 o más queda más exacto)':''}`)}
+function startLoc(){if(!('geolocation' in navigator))return msg('Este navegador no da ubicación.');
+ if(watch!=null)return;msg('Pidiendo tu ubicación…');
+ try{watch=navigator.geolocation.watchPosition(p=>{live={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};render();status2();if(!S.seen&&mePos()){S.seen=1;save();scrollTo(mePos())}},
+ e=>{watch=null;msg(e.code===1?'Sin permiso de ubicación. Si abriste esto dentro de Claude, la ubicación está bloqueada: usa el link de GitHub Pages.':'No se pudo leer la ubicación: '+e.message)},{enableHighAccuracy:true,maximumAge:5000,timeout:20000})}catch(e){msg('La ubicación está bloqueada en esta página.')}}
+$('#loc').onclick=startLoc;
+$('#cal').onclick=()=>{if(!live){startLoc();msg('Primero activo tu ubicación; luego vuelve a tocar «Calibrar».');return}
+ if(live.acc>25)msg(`Tu GPS tiene ±${Math.round(live.acc)} m; espera a que baje de 25 m para calibrar mejor.`);
+ calibrating=!calibrating;document.body.classList.toggle('calib',calibrating);$('#cal').textContent=calibrating?'Toca dónde estás…':'Calibrar';if(calibrating)msg('Párate en un lugar que reconozcas (esquina de un edificio, entrada de un restaurante) y tócalo en el mapa.')};
+$('#map').addEventListener('click',e=>{if(!calibrating||!live)return;e.stopPropagation();const r=$('#map').getBoundingClientRect();
+ (S.cal=S.cal||[]).push({lat:live.lat,lng:live.lng,x:(e.clientX-r.left)/r.width*100,y:(e.clientY-r.top)/r.height*100,acc:live.acc});save();fit();
+ calibrating=false;document.body.classList.remove('calib');$('#cal').textContent='Calibrar';render();status2()},true);
+fit();
+chips();render();setInterval(render,60000);
+}
+</script>
+</body>
+</html>
